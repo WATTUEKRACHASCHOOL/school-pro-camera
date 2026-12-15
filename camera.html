@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>School Pro | สแกนบาร์โค้ด</title>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2ff;color:#172554;font-family:system-ui,sans-serif}main{max-width:560px;margin:auto;padding:18px}header{background:linear-gradient(130deg,#3730a3,#0e7490);color:white;border-radius:20px;padding:20px;margin-bottom:14px}h1{margin:4px 0;font-size:25px}p{line-height:1.5}section{background:white;border-radius:18px;padding:15px;margin-bottom:12px}button,select,input{font:inherit;width:100%;padding:13px;border-radius:12px;border:1px solid #cbd5e1;margin:5px 0}button{background:#4f46e5;color:white;font-weight:700;border:0;cursor:pointer}button.secondary{background:#e2e8f0;color:#172554}button:disabled{opacity:.5;cursor:not-allowed}#reader{width:100%;min-height:80px;overflow:hidden;border-radius:12px;background:#111827}#reader video{max-width:100%}#status{overflow-wrap:anywhere;color:#334155}#code{font-size:20px;text-align:center;font-weight:bold}small{color:#64748b}[hidden]{display:none!important}
+</style>
+</head><body><main>
+<header><small style="color:#c7d2fe">SCHOOL PRO / CAMERA</small><h1>สแกนบัตรนักเรียน</h1><p>QR Code และบาร์โค้ด CODE128</p></header>
+<section><label for="devices">เลือกกล้อง (หลังหรือหน้า)</label><select id="devices"><option value="">กล้องหลังอัตโนมัติ</option><option value="front">กล้องหน้า</option></select><button id="start">เปิดกล้อง</button><button id="stop" class="secondary" disabled>หยุดกล้อง</button><div id="reader"></div><p id="status" role="status">กดเปิดกล้อง แล้วอนุญาตให้เว็บไซต์ใช้กล้อง</p></section>
+<section id="result" hidden><label for="code">รหัสที่อ่านได้</label><input id="code" readonly><button id="send">ส่งรหัสกลับระบบ</button><button id="copy" class="secondary">คัดลอกรหัส</button><button id="again" class="secondary">สแกนใหม่</button><small>หากส่งกลับไม่สำเร็จ ให้คัดลอกรหัส กลับหน้าเดิม และวางในช่องกรอกรหัสนักเรียน</small></section>
+<p><small>ประมวลผลภาพในเบราว์เซอร์ ไม่อัปโหลดภาพหรือรายชื่อนักเรียนไปยัง GitHub</small></p>
+</main><script>
+'use strict';
+const $=id=>document.getElementById(id);
+const params=new URLSearchParams(location.hash.slice(1));
+const nonce=params.get('nonce')||'';
+let parentOrigin='';
+try{const u=new URL(params.get('parent'));if(u.protocol==='https:' && u.origin===params.get('parent') && (u.hostname==='script.google.com'||u.hostname.endsWith('.googleusercontent.com')) && /^[a-f0-9]{32}$/.test(nonce))parentOrigin=u.origin;}catch(e){}
+let scanner=null,running=false,busy=false,decoded='',ackTimer=null,accepted=false;
+function status(text){$('status').textContent=text;}
+function buttons(){ $('start').disabled=busy||running||!!decoded;$('stop').disabled=busy||!running;$('devices').disabled=busy||running; }
+function describe(e){const m=String(e?.message||e);if(/NotAllowed|Permission|denied/i.test(m))return 'ไม่ได้รับอนุญาตให้ใช้กล้อง: ตรวจสอบสิทธิ์กล้องในเบราว์เซอร์และการตั้งค่าเครื่อง';if(/NotFound|DevicesNotFound/i.test(m))return 'ไม่พบกล้อง กรุณาเชื่อมต่อกล้องหรือเลือกกล้องอื่น';if(/NotReadable|TrackStart/i.test(m))return 'กล้องอาจถูกใช้งานจากแอปอื่น กรุณาปิดแอปนั้น';return m;}
+async function stopCamera(){if(!scanner||!running)return;await scanner.stop();running=false;scanner.clear();scanner=null;}
+function send(){if(!decoded)return;if(!parentOrigin||!window.opener){status('ไม่พบหน้าระบบเดิม กรุณาคัดลอกรหัสแล้วนำไปวางในระบบ');return;}try{window.opener.postMessage({type:'school-pro-scan',nonce,code:decoded},parentOrigin);status('ส่งรหัสแล้ว กำลังรอระบบตอบรับ');clearTimeout(ackTimer);ackTimer=setTimeout(()=>{if(!accepted)status('ยังไม่ได้รับการตอบรับ กรุณากดส่งอีกครั้ง หรือคัดลอกรหัสกลับไปวาง');},2500);}catch(e){status('ส่งรหัสไม่ได้ กรุณาคัดลอกรหัส');}}
+async function read(code){if(decoded||!code)return;decoded=String(code).trim();if(!decoded)return;busy=true;buttons();$('code').value=decoded;$('result').hidden=false;try{await stopCamera();}catch(e){status('อ่านรหัสได้แล้ว แต่หยุดกล้องไม่สำเร็จ');}finally{busy=false;buttons();send();}}
+async function startCamera(){if(busy||running||decoded)return;if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){status('กรุณาเปิดผ่าน HTTPS ใน Chrome หรือ Safari โดยตรง');return;}if(typeof Html5Qrcode==='undefined'){status('โหลดตัวอ่านบาร์โค้ดไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ตแล้วรีเฟรช');return;}busy=true;buttons();status('กำลังขอสิทธิ์เปิดกล้อง...');let selection=$('devices').value;try{scanner=new Html5Qrcode('reader',{formatsToSupport:[Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.QR_CODE,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8]});const config={fps:10,qrbox:(w,h)=>({width:Math.floor(w*.85),height:Math.floor(h*.70)})};const target=selection==='front'?{facingMode:'user'}:selection||{facingMode:'environment'};try{await scanner.start(target,config,read,()=>{});}catch(e){if(selection||/NotAllowed|Permission|denied/i.test(String(e)))throw e;await scanner.start({facingMode:'user'},config,read,()=>{});}running=true;status('วางบาร์โค้ดให้อยู่ในกรอบ');try{const devices=await Html5Qrcode.getCameras();for(const [i,d] of devices.entries()){if(!Array.from($('devices').options).some(o=>o.value===d.id)){const opt=document.createElement('option');opt.value=d.id;opt.textContent=d.label||'กล้อง '+(i+1);$('devices').append(opt);}}}catch(e){} }catch(e){status('เปิดกล้องไม่สำเร็จ: '+describe(e));try{if(scanner)scanner.clear();}catch(err){}scanner=null;running=false;}finally{busy=false;buttons();}}
+$('start').onclick=startCamera;$('stop').onclick=async()=>{busy=true;buttons();try{await stopCamera();status('หยุดกล้องแล้ว');}catch(e){status('หยุดกล้องไม่สำเร็จ: '+describe(e));}finally{busy=false;buttons();}};
+$('send').onclick=send;$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(decoded);status('คัดลอกรหัสแล้ว กลับไปวางในระบบเดิม');}catch(e){$('code').focus();$('code').select();status('กรุณากดคัดลอกข้อความที่เลือกด้วยตนเอง');}};
+$('again').onclick=async()=>{if(busy)return;clearTimeout(ackTimer);accepted=false;decoded='';$('result').hidden=true;buttons();if(running){status('วางบาร์โค้ดให้อยู่ในกรอบ');}else await startCamera();};
+window.addEventListener('message',e=>{if(e.origin!==parentOrigin||e.source!==window.opener||e.data?.type!=='school-pro-ack'||e.data.nonce!==nonce)return;accepted=true;clearTimeout(ackTimer);status('ระบบเดิมได้รับรหัสแล้ว กรุณากลับไปตรวจสอบผลการบันทึก');$('send').disabled=true;try{window.close();}catch(err){}});
+window.addEventListener('pagehide',()=>{clearTimeout(ackTimer);try{if(scanner&&running)scanner.stop().catch(()=>{});}catch(e){}});
+buttons();
+</script></body></html>
